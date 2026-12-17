@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Certificate Intelligence — Demo</title>
+<style>
+  @page { size: 1280px 720px; margin: 0; }
+  :root {
+    --navy:#0f2a44; --brand:#1f4e79; --brand-2:#2f6ea5; --ink:#1d2633; --muted:#5d6b7e; --line:#dde3ea;
+    --bg:#f4f7fa; --card:#ffffff; --teal:#0f7c7a; --amber:#b26a00; --red:#c62828; --green:#2e7d32; --gray:#b7c0cc;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { font-family: "Segoe UI", system-ui, -apple-system, sans-serif; color: var(--ink);
+               -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .slide { width: 1280px; height: 720px; position: relative; overflow: hidden; background: var(--bg);
+           page-break-after: always; break-after: page; padding: 56px 72px 48px; display: flex; flex-direction: column; }
+  .slide:last-child { page-break-after: auto; break-after: auto; }
+  .kicker { font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--brand-2); font-weight: 700; margin-bottom: 8px; }
+  h1 { font-size: 40px; line-height: 1.15; font-weight: 700; color: var(--navy); margin-bottom: 24px; }
+  h3 { font-size: 17px; color: var(--navy); margin-bottom: 6px; }
+  p, li { font-size: 16px; line-height: 1.5; color: var(--ink); }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+  .foot { position: absolute; left: 72px; right: 72px; bottom: 22px; display: flex; justify-content: space-between;
+          font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 8px; }
+  .grid { display: grid; gap: 16px; }
+  .g2 { grid-template-columns: 1fr 1fr; } .g3 { grid-template-columns: repeat(3, 1fr); } .g4 { grid-template-columns: repeat(4, 1fr); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; }
+  .card p { font-size: 14px; color: var(--muted); }
+  .icon { width: 34px; height: 34px; border-radius: 8px; background: #e6eef7; color: var(--brand); display: grid; place-items: center;
+          font-weight: 800; font-size: 15px; margin-bottom: 10px; }
+  ul.clean { list-style: none; } ul.clean li { padding-left: 22px; position: relative; margin-bottom: 8px; }
+  ul.clean li::before { content: ""; position: absolute; left: 4px; top: 10px; width: 7px; height: 7px; border-radius: 2px; background: var(--brand-2); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--card); border-radius: 10px; overflow: hidden; }
+  th { text-align: left; background: #e9eff5; color: var(--navy); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; padding: 9px 12px; }
+  td { padding: 8px 12px; border-top: 1px solid var(--line); vertical-align: top; }
+  .tag { display: inline-block; padding: 2px 9px; border-radius: 10px; font-size: 12px; font-weight: 600; }
+  .t-ok { background: #e8f5e9; color: var(--green); } .t-red { background: var(--red); color: #fff; } .t-gray { background: #eceff1; color: #455a64; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* title & closing */
+  .dark { background: linear-gradient(135deg, #0b2036 0%, #143a5f 60%, #1f4e79 100%); color: #fff; }
+  .dark h1 { color: #fff; } .dark p { color: #cfdbe8; } .dark .kicker { color: #8fc1ea; }
+  .hero-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: auto; }
+  .hero-stats div { border-top: 2px solid rgba(255,255,255,.25); padding-top: 12px; }
+  .hero-stats b { display: block; font-size: 34px; font-weight: 700; color: #fff; }
+  .hero-stats span { font-size: 14px; color: #b8cbe0; }
+
+  /* big numbers */
+  .big { font-size: 44px; font-weight: 700; color: var(--brand); line-height: 1.1; }
+  .stat-card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 22px 22px 18px; }
+  .stat-card p { font-size: 14px; color: var(--muted); margin-top: 6px; }
+
+  /* architecture */
+  .arch { position: relative; flex: 1; }
+  .box { position: absolute; background: var(--card); border: 1.5px solid #9fb6cd; border-radius: 10px; padding: 12px 14px; }
+  .box b { display: block; color: var(--navy); font-size: 15px; margin-bottom: 3px; }
+  .box span { font-size: 12.5px; color: var(--muted); line-height: 1.4; display: block; }
+  .box.key { border-color: var(--brand); background: #f0f6fc; }
+  .box.ext { border-style: dashed; border-color: var(--teal); background: #f1faf9; }
+  .box.db { border-color: #8a6d3b; background: #fffaf1; }
+
+  /* pipeline */
+  .steps { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+  .step { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 14px; position: relative; }
+  .step .n { width: 26px; height: 26px; border-radius: 50%; background: var(--brand); color: #fff; font-weight: 700; font-size: 13px;
+             display: grid; place-items: center; margin-bottom: 10px; }
+  .step h3 { font-size: 15px; } .step p { font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+
+  /* bar chart */
+  .bars { display: grid; grid-template-columns: 260px 1fr; row-gap: 12px; column-gap: 16px; align-items: center; }
+  .bars .label { font-size: 14px; text-align: right; color: var(--ink); line-height: 1.25; }
+  .bars .label small { display: block; color: var(--muted); font-size: 12px; }
+  .bars .track { position: relative; height: 26px; }
+  .bars .bar { height: 26px; border-radius: 0 4px 4px 0; background: var(--gray); min-width: 4px; }
+  .bars .bar.us { background: var(--brand); }
+  .bars .val { position: absolute; top: 3px; font-size: 14px; font-weight: 700; color: var(--ink); white-space: nowrap; }
+  .axis { border-left: 1px solid #9aa6b5; }
+
+  .shot { border-radius: 10px; border: 1px solid var(--line); box-shadow: 0 8px 28px rgba(15,42,68,.15); overflow: hidden; }
+  .shot img { display: block; width: 100%; }
+  .callout { background: #fff; border-left: 4px solid var(--brand); border-radius: 6px; padding: 10px 14px; font-size: 14px; }
+  code { font-family: Consolas, "Cascadia Mono", monospace; font-size: .92em; background: #eef2f6; padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+
+<!-- 1. Title -->
+<section class="slide dark">
+  <div class="kicker">Greenfield Marine Technologies · Assessment · AI Engineer</div>
+  <h1 style="font-size:58px; margin-top:70px; margin-bottom:14px;">Certificate Intelligence</h1>
+  <p style="font-size:22px; max-width:820px;">Upload crew and ship certificates. AI reads them, the data is validated and stored,
+     and any certificate can be found in milliseconds, even among 100,000 records.</p>
+  <div style="margin-top:34px; padding-left:14px; border-left:3px solid #8fc1ea;">
+    <div style="font-size:22px; font-weight:600; color:#fff;">Parvathy Raj</div>
+    <div style="font-size:16px; color:#b8cbe0; margin-top:4px;">17-12-2026</div>
+  </div>
+  <div class="hero-stats">
+    <div><b>10 / 10</b><span>sample certificates extracted correctly</span></div>
+    <div><b>$0.00013</b><span>measured AI cost per certificate</span></div>
+    <div><b>≈ $13</b><span>to process 100,000 certificates</span></div>
+    <div><b>&lt; 30 ms</b><span>every search at 100,000 records</span></div>
+  </div>
+</section>
+
+<!-- 2. Problem -->
+<section class="slide">
+  <h1>Problem Statement</h1>
+  <div class="grid g2" style="gap:28px;">
+    <div>
+      <ul class="clean">
+        <li><b>Every seafarer and every ship</b> carries many certificates: training, competency, medical, safety, pollution prevention.</li>
+        <li><b>They arrive in every format:</b> clean scans, phone photos taken at an angle, PDFs, TIFFs, hand-filled forms.</li>
+        <li><b>Manual data entry</b> is slow, costly and error-prone, and a mistyped expiry date goes unnoticed.</li>
+        <li><b>A missed expiry</b> can mean a crew member who can't sail, a failed inspection or a detained ship.</li>
+      </ul>
+    </div>
+    <div class="card" style="align-self:start;">
+      <h3>What the business needs</h3>
+      <ul class="clean" style="margin-top:10px;">
+        <li>Upload certificates in bulk, in any common format</li>
+        <li>Key details extracted automatically, as structured and validated data</li>
+        <li>Expired and soon-to-expire certificates obvious at a glance</li>
+        <li>Instant search across 100,000+ records</li>
+        <li>An AI cost per certificate low enough to run at scale</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>Certificate Intelligence</span><span>2</span></div>
+</section>
+
+<!-- 3. Solution at a glance -->
+<section class="slide">
+  <h1>Solution Overview</h1>
+  <div class="grid g2" style="gap:28px;">
+    <div>
+      <ul class="clean">
+        <li><b>One register for every certificate:</b> crew and ship certificates of any type, stored as structured records with holder or ship, number, issuing authority and dates.</li>
+        <li><b>Accepts every common format:</b> JPG, PNG, WEBP, PDF (scanned or digital) and TIFF, including phone photos and hand-filled forms. Images are straightened and resized automatically.</li>
+        <li><b>AI replaces manual data entry:</b> a vision model reads each certificate, and every result is validated against a schema before it is saved. An invalid reply is retried or marked failed.</li>
+        <li><b>Expiries can't be missed:</b> status (Valid, Expiring within 90 days, Expired, No expiry) is calculated from the expiry date and colour-coded. One click shows everything expiring in the next 30 days.</li>
+      </ul>
+    </div>
+    <div class="card" style="align-self:start;">
+      <h3>How each need is met</h3>
+      <ul class="clean" style="margin-top:10px;">
+        <li>Bulk upload by drag-and-drop or file picker, processed with one click</li>
+        <li>Structured, schema-validated fields, with no duplicate records</li>
+        <li>Colour-coded status, recalculated from the expiry date on every view</li>
+        <li>Indexed search and filters: under 30 ms at 100,000 records</li>
+        <li>About $0.00013 per certificate; a repeated file costs nothing</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>Certificate Intelligence</span><span>3</span></div>
+</section>
+
+<!-- 4. Features -->
+<section class="slide">
+  <h1>Key Features</h1>
+  <div class="grid g2" style="gap:28px;">
+    <div>
+      <ul class="clean">
+        <li><b>Drag-and-drop upload:</b> a file picker and a drop zone. Files wait in a "ready" list until Process is clicked.</li>
+        <li><b>Live status per file:</b> uploading, queued, processing, done, failed or "not a certificate", with tokens and cost.</li>
+        <li><b>PDF and TIFF handled:</b> converted, not rejected. Digital PDFs are sent as text only, at about a third of the cost.</li>
+        <li><b>Validated extraction:</b> a JSON schema plus Pydantic checks for dates, required fields and expiry after issue.</li>
+      </ul>
+    </div>
+    <div class="card" style="align-self:start;">
+      <h3>Managing certificates</h3>
+      <ul class="clean" style="margin-top:10px;">
+        <li><b>Status by code:</b> Valid, Expiring (≤ 90 days), Expired or No expiry, colour-coded</li>
+        <li><b>No duplicates:</b> a repeated file skips the AI; a new scan updates the existing record</li>
+        <li><b>Search and filters:</b> partial name or number, status, type, subject and expiry range</li>
+        <li><b>Details and delete:</b> source image, every field, raw AI reply and cost; delete with confirmation</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>Certificate Intelligence</span><span>4</span></div>
+</section>
+
+<!-- 5. Architecture -->
+<section class="slide">
+  <h1>System Architecture</h1>
+  <div class="arch" style="margin-top:10px;">
+    <svg width="1136" height="420" style="position:absolute; left:0; top:0;" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#5d7a96"/></marker>
+      </defs>
+      <g stroke="#5d7a96" stroke-width="1.6" fill="none">
+        <path d="M182,95 L237,95" marker-start="url(#a)" marker-end="url(#a)"/>
+        <path d="M421,95 L476,95" marker-end="url(#a)"/>
+        <path d="M660,95 L715,95" marker-end="url(#a)"/>
+        <path d="M899,95 L954,95" marker-end="url(#a)"/>
+        <path d="M300,152 L300,288" marker-end="url(#a)"/>
+        <path d="M390,152 L390,225 L780,225 L780,288" marker-end="url(#a)"/>
+        <path d="M1046,152 L1046,288" marker-end="url(#a)"/>
+      </g>
+      <g font-family="Segoe UI" font-size="12" fill="#5d6b7e" text-anchor="middle">
+        <text x="209" y="86">HTTP</text>
+        <text x="448" y="86">file</text>
+        <text x="687" y="86">prompt</text>
+        <text x="926" y="86">JSON</text>
+        <text x="585" y="217">search queries</text>
+      </g>
+      <g font-family="Segoe UI" font-size="12" fill="#5d6b7e">
+        <text x="308" y="200">save file</text>
+        <text x="1054" y="225">store record</text>
+      </g>
+    </svg>
+
+    <div class="box" style="left:0; top:40px; width:180px; height:110px;">
+      <b>Web UI</b><span>HTML + JavaScript</span><span>Upload, search, delete</span></div>
+    <div class="box key" style="left:239px; top:40px; width:180px; height:110px;">
+      <b>FastAPI backend</b><span>REST API</span><span>Background processing</span></div>
+    <div class="box" style="left:478px; top:40px; width:180px; height:110px;">
+      <b>File preparation</b><span>Pillow, PyMuPDF</span><span>Resize, convert PDF/TIFF</span></div>
+    <div class="box ext" style="left:717px; top:40px; width:180px; height:110px;">
+      <b>AI extraction</b><span>OpenRouter</span><span>Qwen4 + Haiku fallback</span></div>
+    <div class="box key" style="left:956px; top:40px; width:180px; height:110px;">
+      <b>Validation</b><span>Pydantic schema</span><span>Retry on invalid reply</span></div>
+
+    <div class="box db" style="left:239px; top:290px; width:180px; height:96px;">
+      <b>File storage</b><span>Originals and processed images</span></div>
+    <div class="box db" style="left:717px; top:290px; width:419px; height:96px;">
+      <b>SQLite database</b><span>Tables: certificates, uploads</span><span>FTS5 trigram index and B-tree indexes</span></div>
+  </div>
+  <div class="foot"><span>Certificate Intelligence</span><span>5</span></div>
+</section>
+
+<!-- 6. Pipeline -->
+<section class="slide">
+  <h1>Processing Pipeline</h1>
+  <div class="steps">
+    <div class="step"><div class="n">1</div><h3>Check</h3><p>The type is read from the file's bytes, not its name. Max 15 MB. Anything else is rejected with a clear message.</p></div>
+    <div class="step"><div class="n">2</div><h3>Dedup</h3><p>SHA-256 of the file. Seen before? The stored result is returned at once: no AI call, $0.</p></div>
+    <div class="step"><div class="n">3</div><h3>Prepare</h3><p>Rotation fixed, resized to ≤1500 px JPEG. A digital PDF is sent as text; a scan is rendered.</p></div>
+    <div class="step"><div class="n">4</div><h3>Extract</h3><p>One call to the cheap model: short prompt, strict schema, reasoning off, at most 400 output tokens.</p></div>
+    <div class="step"><div class="n">5</div><h3>Validate</h3><p>Pydantic checks. Invalid → one retry with the error. Still invalid or low confidence → fallback model.</p></div>
+    <div class="step"><div class="n">6</div><h3>Store</h3><p>Upsert on certificate number + authority. Tokens, cost and the raw reply are logged.</p></div>
+  </div>
+  <div class="grid g3" style="margin-top:22px;">
+    <div class="card"><h3>Non-certificate documents</h3><p>The model reports <code>is_certificate: false</code>. The file is marked "not a certificate" and nothing is stored.</p></div>
+    <div class="card"><h3>Provider errors</h3><p>The SDK retries with backoff. After that the file is marked failed with a clear reason, and re-uploading it tries again.</p></div>
+    <div class="card"><h3>Status calculation</h3><p>Calculated in code from the expiry date when queried, so it never goes stale. Expiring = within 90 days.</p></div>
+  </div>
+  <div class="foot"><span>Certificate Intelligence</span><span>6</span></div>
+</section>
+
+<!-- 7. Tech stack -->
+<section class="slide">
+  <h1>Technology Stack</h1>
+  <table>
+    <tr><th style="width:150px;">Layer</th><th style="width:300px;">Choice</th><th>Why</th></tr>
+    <tr><td><b>Backend</b></td><td>Python 3.13 · FastAPI · Uvicorn</td><td>Async, so AI calls don't block. File uploads built in. Free API docs at <code>/docs</code>.</td></tr>
+    <tr><td><b>Database</b></td><td>SQLite (WAL, STRICT tables)</td><td>No setup. FTS5 trigram search plus B-tree indexes keep 100k rows in milliseconds. Easy move to PostgreSQL later.</td></tr>
+    <tr><td><b>Validation</b></td><td>Pydantic v2</td><td>One model validates every AI reply: types, date parsing, business rules.</td></tr>
+    <tr><td><b>AI gateway</b></td><td>OpenRouter via the <code>openai</code> SDK</td><td>One key, hundreds of models. Changing the model is a config change, not a code change.</td></tr>
+    <tr><td><b>AI models</b></td><td>Qwen4-35B-A3B → Claude Haiku 5.5</td><td>The cheapest current vision model first, and a stronger model only when needed.</td></tr>
+    <tr><td><b>Files</b></td><td>Pillow · PyMuPDF</td><td>Image resizing and compression; PDF text extraction and page rendering.</td></tr>
+    <tr><td><b>Frontend</b></td><td>One HTML page, plain JavaScript</td><td>Nothing to build or install. Drag-and-drop, polling, server-side table.</td></tr>
+    <tr><td><b>Test data</b></td><td>Faker</td><td>Generates 100,000 realistic certificates for the speed benchmark.</td></tr>
+  </table>
+  <div class="foot"><span>Certificate Intelligence</span><span>7</span></div>
+</section>
+
+<!-- 8. Cost: model choice -->
+<section class="slide">
+  <h1 style="margin-bottom:8px;">Model Selection and Cost</h1>
+  <p class="muted" style="margin-bottom:26px;">Estimated AI cost for 100,000 certificates at ~1,770 input + ~160 output tokens each, at OpenRouter list prices.
+     Only the first bar is measured; the others use the same token counts.</p>
+  <div class="bars">
+    <div class="label"><b>This app</b><small>Qwen4 + Haiku fallback · measured</small></div>
+    <div class="track axis"><div class="bar us" style="width:1.26%"></div><span class="val" style="left:calc(1.26% + 10px)">$13</span></div>
+    <div class="label">Gemini 2.5 Flash-Lite only</div>
+    <div class="track axis"><div class="bar" style="width:2.33%"></div><span class="val" style="left:calc(2.33% + 10px)">$24</span></div>
+    <div class="label">Claude Haiku 5.5 only</div>
+    <div class="track axis"><div class="bar" style="width:2.53%"></div><span class="val" style="left:calc(2.53% + 10px)">$26</span></div>
+    <div class="label">Claude Sonnet 5.5 / GPT-6 Sol</div>
+    <div class="track axis"><div class="bar" style="width:50%"></div><span class="val" style="left:calc(50% + 10px)">$514</span></div>
+    <div class="label">Claude Opus 5.5</div>
+    <div class="track axis"><div class="bar" style="width:100%"></div><span class="val" style="right:8px; color:#fff;">$1,028</span></div>
+  </div>
+  <div class="grid g3" style="margin-top:28px;">
+    <div class="callout"><b>~40× lower cost</b> than frontier models, with 10/10 accuracy on the samples.</div>
+    <div class="callout"><b>~2× lower cost</b> than Claude Haiku 5.5 alone, which is retained as the fallback.</div>
+    <div class="callout"><b>Configurable models:</b> set in <code>.env</code>; actual cost is logged for every upload.</div>
+  </div>
+  <div class="foot"><span>Certificate Intelligence</span><span>8</span></div>
+</section>
+
+<!-- 9. Cost: levers -->
+<section class="slide">
+  <h1>Cost Optimisation</h1>
+  <div class="grid g2" style="gap:14px 22px;">
+    <div class="card"><h3>1 · File-hash deduplication</h3><p>The SHA-256 file hash is checked before any AI call. A re-uploaded file costs $0, and the dashboard counts the calls saved.</p></div>
+    <div class="card"><h3>2 · Image optimisation</h3><p>Resized to ≤1500 px and saved as JPEG: about 1,770 input tokens instead of 5,000+ for a raw photo.</p></div>
+    <div class="card"><h3>3 · Text input for digital PDFs</h3><p>A digital PDF's text layer is sent with no image: roughly a third of the cost, and exact characters.</p></div>
+    <div class="card"><h3>4 · Reasoning disabled</h3><p>"Thinking" tokens are billed as output. Reading fields doesn't need them: 0 reasoning tokens measured.</p></div>
+    <div class="card"><h3>5 · Single compact request</h3><p>A ~200-token prompt, a strict schema and at most 400 output tokens. A retry happens only when the reply is invalid.</p></div>
+    <div class="card"><h3>6 · Fallback on demand</h3><p>The stronger model runs only on invalid or low-confidence results. In the 10-sample test it was needed 0 times.</p></div>
+    <div class="card" style="grid-column: 1 / -1;"><h3>7 · Provider routing</h3><p>The cheapest provider that supports strict JSON output, excluding int4/fp4 compressed versions of the model (which misread characters), with <code>data_collection: deny</code> because certificates hold personal data.</p></div>
+  </div>
+  <div class="foot"><span>Certificate Intelligence</span><span>9</span></div>
+</section>
+
+<!-- 10. Accuracy results -->
+<section class="slide">
+  <h1 style="margin-bottom:16px;">Extraction Accuracy</h1>
+  <table style="font-size:13px;">
+    <tr><th>Sample</th><th>Challenge</th><th>Extracted</th><th>Status</th></tr>
+    <tr><td>Basic Safety Training</td><td>Clean baseline</td><td>Arjun Mehta · BMA-BST-2025-04417 · exp 2030-03-11</td><td><span class="tag t-ok">Valid</span></td></tr>
+    <tr><td>Certificate of Competency</td><td>Number labelled "CoC No."</td><td>Lina Okafor · NMA-COC-19-00872 · exp 2026-06-30</td><td><span class="tag t-red">Expired</span></td></tr>
+    <tr><td>Medical Fitness</td><td>Date of birth and examination date as decoys</td><td>Daniel Costa · issued 2026-10-05 · exp 2028-10-04</td><td><span class="tag t-ok">Valid</span></td></tr>
+    <tr><td>Safety Equipment</td><td>Ship certificate, 4 different dates</td><td>MV Ocean Pearl · exp 2031-11-17 (survey dates ignored)</td><td><span class="tag t-ok">Valid</span></td></tr>
+    <tr><td>Advanced Fire Fighting</td><td>Tilted phone photo with glare</td><td>Mohammed Al Suwaidi · BMA-AFF-2024-01986</td><td><span class="tag t-ok">Valid</span></td></tr>
+    <tr><td>GMDSS Operator</td><td>Portrait layout, labels above values</td><td>Priya Nair · ORC-GOC-26-0311 · exp 2031-01-14</td><td><span class="tag t-ok">Valid</span></td></tr>
+    <tr><td>Crowd Management card</td><td>WEBP, ISO dates</td><td>Tomas Herrera · HPS-CM-0927 · exp 2030-09-09</td><td><span class="tag t-ok">Valid</span></td></tr>
+    <tr><td>IOPP Certificate</td><td>Ship certificate in a table, survey "due by" decoy</td><td>MT Silver Horizon · NMA-IOPP-23-5530 · exp 2028-05-08</td><td><span class="tag t-ok">Valid</span></td></tr>
+    <tr><td>Security Awareness</td><td>Scanned PDF, "does not expire"</td><td>Kenji Watanabe · STS-SA-2026-0448 · no expiry</td><td><span class="tag t-gray">No expiry</span></td></tr>
+    <tr><td>Elementary First Aid</td><td>Handwritten TIFF form, "08/02/26"</td><td>Grace Mensah · WMT-EFA/26/117 · 2026-02-08 · no expiry</td><td><span class="tag t-gray">No expiry</span></td></tr>
+  </table>
+  <p class="small muted" style="margin-top:10px;">~1,770 input + ~160 output tokens per certificate · 0 retries · 0 fallbacks · 0 reasoning tokens · cost as reported by OpenRouter</p>
+  <div class="foot"><span>Certificate Intelligence</span><span>10</span></div>
+</section>
+
+<!-- 12. Data model -->
+<section class="slide">
+  <h1>Data Model</h1>
+  <div class="grid g2" style="gap:22px;">
+    <div class="card">
+      <h3>certificates <span class="muted small">· one row per real certificate</span></h3>
+      <p style="margin-top:8px; color:var(--ink); font-size:14px; line-height:1.7;">
+        certificate_type · subject_type <span class="muted">(CHECK Person / Ship)</span><br>
+        holder_name · ship_name · subject_name<br>
+        certificate_number · <span class="muted">normalised copy for matching</span><br>
+        issuing_authority · <span class="muted">normalised copy</span><br>
+        issue_date · expiry_date <span class="muted">(ISO dates, CHECK enforced; null = no expiry)</span><br>
+        confidence <span class="muted">(0–1)</span> · notes · timestamps</p>
+      <p style="margin-top:10px;"><b style="color:var(--navy);">UNIQUE</b> (number, authority): a re-scan updates the record, never duplicates it.</p>
+    </div>
+    <div class="card">
+      <h3>uploads <span class="muted small">· one row per file</span></h3>
+      <p style="margin-top:8px; color:var(--ink); font-size:14px; line-height:1.7;">
+        sha256 <span class="muted">(UNIQUE: the duplicate-file check)</span><br>
+        original file + the image actually sent to the AI<br>
+        input_kind <span class="muted">(image / tiff / scanned_pdf / digital_pdf)</span><br>
+        state · message <span class="muted">(what the user sees)</span><br>
+        model_used · escalated · ai_calls<br>
+        prompt_tokens · completion_tokens · cost_usd<br>
+        raw_response <span class="muted">(every AI attempt, kept for audit)</span></p>
+    </div>
+  </div>
+  <div class="callout" style="margin-top:18px;"><b>Status is derived, not stored.</b> A stored "Valid" would be wrong the day after the certificate expires. It is calculated from <code>expiry_date</code> on every query, so it's always current.</div>
+  <div class="foot"><span>Certificate Intelligence</span><span>11</span></div>
+</section>
+
+<!-- 13. Screenshot -->
+<section class="slide" style="padding-bottom:40px;">
+  <h1 style="margin-bottom:14px;">Application</h1>
+  <div class="grid" style="grid-template-columns: 1fr 250px; gap:22px; flex:1; min-height:0;">
+    <div class="shot" style="height:505px;"><img src="app-screenshot.png" alt="Certificate Intelligence dashboard" style="object-fit:cover; object-position:top; height:100%;"></div>
+    <div>
+      <ul class="clean">
+        <li><b>Stats bar:</b> counts by status, AI calls, calls saved by dedup, total and average cost, 100k projection.</li>
+        <li><b>Expired rows in red</b>, expiring rows in amber, days left under each date.</li>
+        <li><b>Ships flagged</b> next to the name; filter by person or ship.</li>
+        <li><b>Click a row</b> to see the source image, every field, the raw AI reply and its cost.</li>
+        <li><b>Delete</b> with confirmation.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>Certificate Intelligence</span><span>12</span></div>
+</section>
+
+<!-- 14. Roadmap -->
+<section class="slide">
+  <h1>Production Roadmap</h1>
+  <div class="grid g3">
+    <div class="card"><h3>Scale</h3><ul class="clean small" style="margin-top:8px;">
+      <li>Job queue (Redis / Celery) instead of in-process tasks</li>
+      <li>Batch API for bulk imports: about 50% lower AI cost</li>
+      <li>PostgreSQL + pg_trgm, keyset paging</li>
+      <li>Object storage for files</li></ul></div>
+    <div class="card"><h3>Trust &amp; security</h3><ul class="clean small" style="margin-top:8px;">
+      <li>Authentication and per-client data separation</li>
+      <li>Audit log and soft delete with undo</li>
+      <li>Retention rules for personal data</li>
+      <li>Virus scanning and rate limits on uploads</li></ul></div>
+    <div class="card"><h3>Accuracy &amp; ops</h3><ul class="clean small" style="margin-top:8px;">
+      <li>Review screen for low-confidence results</li>
+      <li>Growing accuracy test set to compare models</li>
+      <li>Multi-page documents</li>
+      <li>Alerts on failure rate, cost and upcoming expiries</li></ul></div>
+  </div>
+  <div class="foot"><span>Certificate Intelligence</span><span>13</span></div>
+</section>
+
+<!-- 15. Closing -->
+<section class="slide dark">
+  <h1 style="font-size:46px; margin-top:40px;">Summary</h1>
+  <ul class="clean" style="margin-top:10px; max-width:900px;">
+    <li style="color:#e3ecf5; font-size:19px;">Complete flow: upload → AI extraction → validation → storage → list → search, plus delete</li>
+    <li style="color:#e3ecf5; font-size:19px;">Handles photos, scans, PDFs, TIFFs and handwriting, and never crashes on bad AI output</li>
+    <li style="color:#e3ecf5; font-size:19px;">No duplicates, and status is always current because code calculates it</li>
+  </ul>
+  <div class="hero-stats">
+    <div><b>10 / 10</b><span>accuracy on the samples</span></div>
+    <div><b>$0.00013</b><span>per certificate, measured</span></div>
+    <div><b>40×</b><span>lower cost than frontier models</span></div>
+    <div><b>&lt; 30 ms</b><span>search at 100k records</span></div>
+  </div>
+</section>
+
+</body>
+</html>

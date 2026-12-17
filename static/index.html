@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Certificate Intelligence</title>
+<style>
+  :root { --bg:#f5f7fa; --card:#fff; --line:#e2e6ec; --text:#1d2633; --muted:#647084; --brand:#1f4e79;
+          --red:#c62828; --red-bg:#fdecea; --amber:#b26a00; --amber-bg:#fff4e0; --green:#2e7d32; --green-bg:#e8f5e9; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  header { background:var(--brand); color:#fff; padding:14px 24px; display:flex; align-items:baseline; gap:16px; }
+  header h1 { margin:0; font-size:18px; }
+  header span { opacity:.8; font-size:13px; }
+  main { max-width:1280px; margin:0 auto; padding:20px; display:grid; gap:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px; }
+  h2 { margin:0 0 12px; font-size:15px; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; }
+  .stat { border:1px solid var(--line); border-radius:6px; padding:8px 10px; }
+  .stat b { display:block; font-size:18px; }
+  .stat small { color:var(--muted); }
+  #drop { border:2px dashed #9fb3c8; border-radius:8px; padding:26px; text-align:center; color:var(--muted); cursor:pointer; }
+  #drop.over { background:#eaf2fb; border-color:var(--brand); }
+  #drop strong { color:var(--brand); }
+  #uploads { margin-top:12px; display:grid; gap:6px; }
+  .up { display:grid; grid-template-columns:1fr auto; gap:4px 12px; border:1px solid var(--line); border-radius:6px; padding:8px 10px; }
+  .up .meta { color:var(--muted); font-size:12px; grid-column:1 / -1; }
+  .badge { display:inline-block; padding:2px 8px; border-radius:10px; font-size:12px; font-weight:600; white-space:nowrap; }
+  .s-uploading,.s-queued,.s-processing { background:#e3edf7; color:var(--brand); }
+  .s-done { background:var(--green-bg); color:var(--green); }
+  .s-failed,.s-rejected { background:var(--red-bg); color:var(--red); }
+  .s-not_certificate { background:var(--amber-bg); color:var(--amber); }
+  .filters { display:flex; flex-wrap:wrap; gap:8px; align-items:end; margin-bottom:12px; }
+  .filters label { display:grid; gap:2px; font-size:12px; color:var(--muted); }
+  input, select, button { font:inherit; padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:#fff; }
+  #q { width:260px; }
+  button { cursor:pointer; }
+  button.chip { background:#eef2f7; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-size:12px; color:var(--muted); white-space:nowrap; }
+  th.sort { cursor:pointer; user-select:none; }
+  th.sort:hover { color:var(--brand); }
+  tbody tr { cursor:pointer; }
+  tbody tr:hover { background:#f8fafc; }
+  tr.Expired { background:var(--red-bg); }
+  tr.Expiring { background:var(--amber-bg); }
+  .st-Expired { background:var(--red); color:#fff; }
+  .st-Expiring { background:#f0a020; color:#fff; }
+  .st-Valid { background:var(--green-bg); color:var(--green); }
+  .st-Noexpiry { background:#eceff1; color:#455a64; }
+  .muted { color:var(--muted); font-size:12px; }
+  .pager { display:flex; gap:8px; align-items:center; margin-top:10px; }
+  dialog { border:none; border-radius:10px; padding:0; width:min(900px,95vw); }
+  dialog .body { padding:18px; display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  dialog img { width:100%; border:1px solid var(--line); border-radius:6px; }
+  dialog dl { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; margin:0; }
+  dialog dt { color:var(--muted); }
+  dialog pre { grid-column:1 / -1; background:#0f1720; color:#d6e2f0; padding:10px; border-radius:6px; overflow:auto; max-height:220px; font-size:12px; }
+  #staged { margin-top:12px; display:grid; gap:6px; }
+  .s-ready { background:#eceff1; color:#455a64; }
+  .up .remove { border:none; background:none; color:var(--muted); font-size:16px; padding:0 4px; }
+  .actions { display:flex; gap:8px; margin-top:12px; }
+  button.primary { background:var(--brand); color:#fff; border-color:var(--brand); font-weight:600; }
+  button:disabled { opacity:.5; cursor:default; }
+  button.del { color:var(--red); border-color:#f3c4c0; background:#fff; font-size:12px; padding:4px 8px; }
+  button.del:hover { background:var(--red); color:#fff; }
+</style>
+</head>
+<body>
+<header><h1>Certificate Intelligence</h1><span id="mode"></span></header>
+<main>
+  <section class="card">
+    <div class="stats" id="stats"></div>
+  </section>
+
+  <section class="card">
+    <h2>Upload certificates</h2>
+    <div id="drop"><strong>Drop files here</strong> or click to choose<br>
+      <span class="muted">JPG, PNG, WEBP, PDF, TIFF · several at once</span></div>
+    <input type="file" id="picker" multiple accept=".jpg,.jpeg,.png,.webp,.pdf,.tif,.tiff" hidden>
+    <div id="staged"></div>
+    <div class="actions">
+      <button id="process" class="primary" disabled>Process files</button>
+      <button id="unstage" disabled>Clear list</button>
+    </div>
+    <div id="uploads"></div>
+  </section>
+
+  <section class="card">
+    <h2>Certificates</h2>
+    <div class="filters">
+      <label>Search name or certificate no.<input id="q" placeholder="e.g. mehta or 04417"></label>
+      <label>Status<select id="status"><option value="">All</option><option>Valid</option><option>Expiring</option><option>Expired</option><option>No expiry</option></select></label>
+      <label>Type<select id="ctype"><option value="">All</option></select></label>
+      <label>Subject<select id="subject"><option value="">All</option><option>Person</option><option>Ship</option></select></label>
+      <label>Expiry from<input type="date" id="from"></label>
+      <label>Expiry to<input type="date" id="to"></label>
+      <button class="chip" id="next30">Expiring in 30 days</button>
+      <button class="chip" id="clear">Clear</button>
+    </div>
+    <table>
+      <thead><tr>
+        <th>Status</th>
+        <th class="sort" data-sort="certificate_type">Type</th>
+        <th class="sort" data-sort="subject_name">Holder / Ship</th>
+        <th class="sort" data-sort="certificate_number">Certificate no.</th>
+        <th>Issuing authority</th>
+        <th class="sort" data-sort="issue_date">Issued</th>
+        <th class="sort" data-sort="expiry_date">Expires</th>
+        <th></th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="pager">
+      <button id="prev">‹ Prev</button><span id="pageinfo"></span><button id="nextp">Next ›</button>
+      <span class="muted" id="timing"></span>
+    </div>
+  </section>
+</main>
+
+<dialog id="detail"></dialog>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money = n => "$" + Number(n || 0).toFixed(n && n < 0.01 ? 6 : 2);
+const state = { page: 1, page_size: 25, sort: "expiry_date", order: "asc" };
+const pending = new Map();   // upload id -> list element
+let pollTimer = null;
+
+// ---------- stats
+async function loadStats() {
+  const s = await (await fetch("/api/stats")).json();
+  const c = s.certificates, u = s.uploads;
+  $("#mode").textContent = `AI: ${s.ai_mode === "mock" ? "MOCK MODE" : s.primary_model + " → fallback " + s.fallback_model}`;
+  const tiles = [
+    ["Certificates", c.total], ["Expired", c.expired], ["Expiring ≤90d", c.expiring], ["Valid", c.valid],
+    ["No expiry", c.no_expiry], ["AI calls", u.ai_calls], ["AI calls saved (dedup)", s.ai_calls_saved_by_dedup],
+    ["Total AI cost", money(u.cost_usd)], ["Avg cost / cert", money(s.avg_cost_per_certificate_usd)],
+    ["Est. 100k certs", money(s.estimated_cost_100k_usd)],
+  ];
+  $("#stats").innerHTML = tiles.map(([k, v]) => `<div class="stat"><b>${esc(v)}</b><small>${esc(k)}</small></div>`).join("");
+}
+
+// ---------- uploads
+const drop = $("#drop"), picker = $("#picker");
+drop.onclick = () => picker.click();
+picker.onchange = () => { stageFiles(picker.files); picker.value = ""; };
+["dragenter", "dragover"].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", ev => stageFiles(ev.dataTransfer.files));
+
+// Files wait here until "Process files" is clicked: nothing is sent to the server before that.
+let staged = [];
+const kb = n => n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.ceil(n / 1024) + " KB";
+
+function stageFiles(fileList) {
+  for (const f of fileList) {
+    if (!staged.some(s => s.name === f.name && s.size === f.size)) staged.push(f);
+  }
+  renderStaged();
+}
+
+function renderStaged() {
+  $("#staged").innerHTML = staged.map((f, i) => `
+    <div class="up"><div>${esc(f.name)} <span class="muted">${kb(f.size)}</span></div>
+      <span><span class="badge s-ready">ready</span><button class="remove" data-remove="${i}" title="Remove">×</button></span></div>`).join("");
+  $("#process").disabled = $("#unstage").disabled = !staged.length;
+  $("#process").textContent = staged.length ? `Process ${staged.length} file${staged.length > 1 ? "s" : ""}` : "Process files";
+}
+
+$("#staged").addEventListener("click", ev => {
+  const b = ev.target.closest("[data-remove]");
+  if (b) { staged.splice(Number(b.dataset.remove), 1); renderStaged(); }
+});
+$("#unstage").onclick = () => { staged = []; renderStaged(); };
+$("#process").onclick = () => { const files = staged; staged = []; renderStaged(); uploadFiles(files); };
+
+function renderUpload(el, u) {
+  const stateLabel = { not_certificate: "not a certificate", rejected: "rejected" }[u.state] || u.state;
+  const cost = u.ai_calls ? ` · ${u.prompt_tokens + u.completion_tokens} tokens · ${money(u.cost_usd)} · ${esc(u.model_used || "")}` : "";
+  const dup = u.duplicate_file ? " · same file already processed: no AI call" : "";
+  el.innerHTML = `<div>${esc(u.original_filename)}</div><span class="badge s-${esc(u.state)}">${esc(stateLabel)}</span>
+    <div class="meta">${esc(u.message || "")}${dup}${cost}${u.certificate_id ? ` · <a href="#" data-cert="${u.certificate_id}">view record</a>` : ""}</div>`;
+}
+
+async function uploadFiles(fileList) {
+  for (const file of fileList) {
+    const el = document.createElement("div");
+    el.className = "up";
+    $("#uploads").prepend(el);
+    renderUpload(el, { original_filename: file.name, state: "uploading" });
+    const form = new FormData();
+    form.append("files", file);
+    fetch("/api/uploads", { method: "POST", body: form })
+      .then(r => r.ok ? r.json() : Promise.reject(r.statusText))
+      .then(([u]) => {
+        renderUpload(el, u);
+        if (u.id && (u.state === "queued" || u.state === "processing")) { pending.set(u.id, el); startPolling(); }
+        if (u.duplicate_file) refresh();
+      })
+      .catch(err => renderUpload(el, { original_filename: file.name, state: "failed", message: "Upload failed: " + err }));
+  }
+}
+
+function startPolling() {
+  if (pollTimer) return;
+  pollTimer = setInterval(async () => {
+    if (!pending.size) { clearInterval(pollTimer); pollTimer = null; return; }
+    const list = await (await fetch("/api/uploads?ids=" + [...pending.keys()].join(","))).json();
+    let finished = false;
+    for (const u of list) {
+      renderUpload(pending.get(u.id), u);
+      if (!["queued", "processing"].includes(u.state)) { pending.delete(u.id); finished = true; }
+    }
+    if (finished) refresh();
+  }, 1200);
+}
+
+// ---------- table
+async function loadTypes() {
+  const types = await (await fetch("/api/certificate-types")).json();
+  const sel = $("#ctype"), cur = sel.value;
+  sel.innerHTML = `<option value="">All</option>` + types.map(t => `<option ${t.certificate_type === cur ? "selected" : ""}>${esc(t.certificate_type)}</option>`).join("");
+}
+
+async function loadTable() {
+  const p = new URLSearchParams({ page: state.page, page_size: state.page_size, sort: state.sort, order: state.order });
+  const add = (k, v) => v && p.set(k, v);
+  add("q", $("#q").value.trim()); add("status", $("#status").value); add("certificate_type", $("#ctype").value);
+  add("subject_type", $("#subject").value); add("expiry_from", $("#from").value); add("expiry_to", $("#to").value);
+  const res = await (await fetch("/api/certificates?" + p)).json();
+  if (res.page > res.total_pages) { state.page = res.total_pages; return loadTable(); }  // e.g. last row of last page deleted
+  $("#rows").innerHTML = res.items.map(c => `
+    <tr class="${esc(c.status)}" data-cert="${c.id}">
+      <td><span class="badge st-${esc(c.status.replace(/ /g, ""))}">${esc(c.status)}</span></td>
+      <td>${esc(c.certificate_type)}</td>
+      <td>${esc(c.subject_name)} <span class="muted">${c.subject_type === "Ship" ? "ship" : ""}</span></td>
+      <td>${esc(c.certificate_number)}</td>
+      <td>${esc(c.issuing_authority)}</td>
+      <td>${esc(c.issue_date || "—")}</td>
+      <td>${esc(c.expiry_date || "—")}<br><span class="muted">${c.days_left == null ? "" : c.days_left < 0 ? -c.days_left + " days ago" : "in " + c.days_left + " days"}</span></td>
+      <td><button class="del" data-delete="${c.id}" data-label="${esc(c.certificate_number + " (" + c.subject_name + ")")}">Delete</button></td>
+    </tr>`).join("") || `<tr><td colspan="8" class="muted">No certificates found.</td></tr>`;
+  $("#pageinfo").textContent = `Page ${res.page} of ${res.total_pages} · ${res.total.toLocaleString()} results`;
+  $("#timing").textContent = `query ${res.query_ms} ms`;
+  $("#prev").disabled = res.page <= 1;
+  $("#nextp").disabled = res.page >= res.total_pages;
+  document.querySelectorAll("th.sort").forEach(th =>
+    th.textContent = th.textContent.replace(/ [▲▼]$/, "") + (th.dataset.sort === state.sort ? (state.order === "asc" ? " ▲" : " ▼") : ""));
+}
+
+function refresh() { loadTable(); loadStats(); loadTypes(); }
+function resetPage() { state.page = 1; loadTable(); }
+
+let debounce;
+$("#q").addEventListener("input", () => { clearTimeout(debounce); debounce = setTimeout(resetPage, 250); });
+["#status", "#ctype", "#subject", "#from", "#to"].forEach(s => $(s).addEventListener("change", resetPage));
+$("#next30").onclick = () => {
+  const d = new Date(), p2 = n => String(n).padStart(2, "0");
+  const iso = x => `${x.getFullYear()}-${p2(x.getMonth() + 1)}-${p2(x.getDate())}`;  // local date, not UTC
+  $("#from").value = iso(d); d.setDate(d.getDate() + 30); $("#to").value = iso(d); $("#status").value = ""; resetPage();
+};
+$("#clear").onclick = () => { ["#q", "#status", "#ctype", "#subject", "#from", "#to"].forEach(s => $(s).value = ""); resetPage(); };
+$("#prev").onclick = () => { state.page--; loadTable(); };
+$("#nextp").onclick = () => { state.page++; loadTable(); };
+document.querySelectorAll("th.sort").forEach(th => th.onclick = () => {
+  state.order = state.sort === th.dataset.sort && state.order === "asc" ? "desc" : "asc";
+  state.sort = th.dataset.sort; resetPage();
+});
+
+// ---------- delete
+async function deleteCertificate(id, label) {
+  if (!confirm(`Delete certificate ${label}?\n\nThe record and its uploaded file will be removed. This cannot be undone.`)) return;
+  const res = await fetch("/api/certificates/" + id, { method: "DELETE" });
+  if (!res.ok) { alert("Delete failed: " + res.statusText); return; }
+  if ($("#detail").open) $("#detail").close();
+  document.querySelectorAll(`#uploads a[data-cert="${id}"]`).forEach(a => a.replaceWith("record deleted"));
+  refresh();
+}
+
+// ---------- detail
+document.addEventListener("click", async ev => {
+  const d = ev.target.closest("[data-delete]");
+  if (d) { ev.preventDefault(); ev.stopPropagation(); return deleteCertificate(d.dataset.delete, d.dataset.label); }
+  const t = ev.target.closest("[data-cert]");
+  if (!t) return;
+  ev.preventDefault();
+  const res = await fetch("/api/certificates/" + t.dataset.cert);
+  if (!res.ok) {
+    alert(res.status === 404 ? "This record was deleted." : "Could not load the record: " + res.statusText);
+    if (res.status === 404 && t.tagName === "A") t.replaceWith("record deleted");
+    return;
+  }
+  const c = await res.json();
+  const u = c.uploads.find(x => x.id === c.source_upload_id) || c.uploads[0] || {};  // upload the fields came from
+  let raw = u.raw_response || "";
+  try { raw = JSON.stringify(JSON.parse(raw), null, 2); } catch {}
+  const row = (k, v) => `<dt>${k}</dt><dd>${esc(v ?? "—")}</dd>`;
+  $("#detail").innerHTML = `<div class="body">
+    <div>${u.rendered_path ? `<img src="/files/${esc(u.rendered_path)}" alt="certificate">` : "<p class='muted'>No source file (generated record)</p>"}
+      ${u.stored_path ? `<p><a href="/files/${esc(u.stored_path)}" target="_blank">Open original file</a></p>` : ""}</div>
+    <div><h2>${esc(c.certificate_type)}</h2><dl>
+      ${row("Status", c.status)}${row("Subject", c.subject_type)}${row(c.subject_type === "Ship" ? "Ship" : "Holder", c.subject_name)}
+      ${row("Certificate no.", c.certificate_number)}${row("Issuing authority", c.issuing_authority)}
+      ${row("Issued", c.issue_date)}${row("Expires", c.expiry_date)}${row("Confidence", c.confidence)}${row("Notes", c.notes)}
+      ${u.id ? row("Model", u.model_used) + row("Tokens", (u.prompt_tokens + u.completion_tokens)) + row("AI cost", money(u.cost_usd)) : ""}
+    </dl><p><button onclick="this.closest('dialog').close()">Close</button>
+      <button class="del" data-delete="${c.id}" data-label="${esc(c.certificate_number + " (" + c.subject_name + ")")}">Delete certificate</button></p></div>
+    ${raw ? `<pre>${esc(raw)}</pre>` : ""}</div>`;
+  $("#detail").showModal();
+});
+
+refresh();
+</script>
+</body>
+</html>
